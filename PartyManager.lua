@@ -431,6 +431,8 @@ local function is_party_in_combat()
     return false
 end
 
+-- Supports semicolon-chained commands (e.g. "trust set AutoPullMode Auto;wait 1;input /autotarget on").
+-- For remote pullers, each command is sent individually while wait segments stay local.
 local function send_puller_cmd(cmd)
     local player = windower.ffxi.get_player()
     if not player then return end
@@ -442,7 +444,18 @@ local function send_puller_cmd(cmd)
     if puller_name == player_name then
         windower.send_command(clean_cmd)
     else
-        windower.send_command('input /console send ' .. settings.puller.name .. ' ' .. clean_cmd)
+        local parts = {}
+        for part in clean_cmd:gmatch('[^;]+') do
+            local trimmed = part:match('^%s*(.-)%s*$')
+            if trimmed ~= '' then
+                if trimmed:lower():match('^wait%s+') then
+                    table.insert(parts, trimmed)
+                else
+                    table.insert(parts, 'input /console send ' .. settings.puller.name .. ' ' .. trimmed)
+                end
+            end
+        end
+        windower.send_command(table.concat(parts, ';'))
     end
 end
 
