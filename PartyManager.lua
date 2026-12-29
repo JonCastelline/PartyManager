@@ -131,6 +131,7 @@ local active_sync_target = nil
 -- Party member data tracking
 local party_data = {}
 local pending_departures = {}
+local last_self_memory_jp = nil
 
 ----------------------------------------------------------------------
 -- HELPERS
@@ -230,11 +231,14 @@ local function update_self_job_points(player)
     local changed = false
 
     local new_job = player.main_job_id
+    local job_changed = false
     if new_job and entry.main_job ~= new_job then
         if entry.main_job ~= nil then
             entry.master_level = player.master_level or 0
             entry.job_points = nil
             entry.is_master = nil
+            last_self_memory_jp = nil
+            job_changed = true
         end
         entry.main_job = new_job
         changed = true
@@ -252,7 +256,11 @@ local function update_self_job_points(player)
     if player.job_points and player.main_job then
         local job_data = player.job_points[player.main_job:lower()]
         if job_data then
-            jp_val = job_data.jp
+            local mem_jp = job_data.jp
+            if job_changed or entry.job_points == nil or mem_jp ~= last_self_memory_jp then
+                jp_val = mem_jp
+            end
+            last_self_memory_jp = mem_jp
             if (job_data.jp_spent or 0) >= 2100 then
                 is_master = true
             end
@@ -1667,13 +1675,13 @@ windower.register_event('incoming text', function(original, modified, mode, modi
     end
 
     local player = windower.ffxi.get_player()
-    if gainer == 'you' then return end
+    if gainer == 'you' then
+        if not player or not player.name then return end
+        gainer = player.name
+    end
 
     local gainer_norm = normalize(gainer)
-    if not gainer_norm or (player and gainer_norm == normalize(player.name)) then
-        return
-    end
-    if is_trust(gainer_norm) or not is_party_member(gainer_norm) then
+    if not gainer_norm or is_trust(gainer_norm) or not is_party_member(gainer_norm) then
         return
     end
 
