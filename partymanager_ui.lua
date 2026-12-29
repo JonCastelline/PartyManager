@@ -724,24 +724,30 @@ local function apply_layout()
                 local prefix = (i == 0) and 'P0' or ('P' .. i)
                 local suffix = slot.is_trust and ' (Trust)' or ''
                 
-                -- Check for Master Level and Role in our tracked data
+                -- Check for Master Level, Job Points (non-master), and Role in our tracked data
                 local ml_str = ""
+                local jp_str = ""
                 local role_str = ""
                 if ref_party_data and ref_party_data[slot.name] then
-                    if ref_party_data[slot.name].master_level then
-                        ml_str = " [ML" .. tostring(ref_party_data[slot.name].master_level) .. "]"
+                    local pdata = ref_party_data[slot.name]
+                    if pdata.master_level then
+                        ml_str = " [ML" .. tostring(pdata.master_level) .. "]"
                     end
-                    if ref_party_data[slot.name].is_carry then
+                    local is_master = pdata.is_master or (pdata.master_level and pdata.master_level > 0)
+                    if not slot.is_trust and not is_master and pdata.job_points ~= nil then
+                        jp_str = " [JP:" .. tostring(pdata.job_points) .. "]"
+                    end
+                    if pdata.is_carry then
                         role_str = " (Carry)"
-                    elseif ref_party_data[slot.name].requested_role then
-                        role_str = " (" .. ref_party_data[slot.name].requested_role .. ")"
+                    elseif pdata.requested_role then
+                        role_str = " (" .. pdata.requested_role .. ")"
                     end
-                    if ref_party_data[slot.name].disconnected then
+                    if pdata.disconnected then
                         role_str = role_str .. " (DC)"
                     end
                 end
                 
-                local label = ('%s: %s%s%s%s'):format(prefix, slot.name, suffix, ml_str, role_str)
+                local label = ('%s: %s%s%s%s%s'):format(prefix, slot.name, suffix, ml_str, jp_str, role_str)
                 local color = slot.is_trust and UI.trust_color or UI.party_color
                 local hovered = not slot.is_trust and hovering[skey] or false
                 show_info_h(skey, rc.y, rc.h, label, color, hovered)
