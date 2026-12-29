@@ -40,7 +40,7 @@ end
 local UI = {
     x = 20, y = 100,
     padding = 8, gap = 4, btn_h = 20,
-    width = 320,
+    width = 340,
     header_h = 20,
     font = 'Consolas', font_size = 10,
     picker_width = 360,
@@ -577,8 +577,8 @@ local function compute_rects()
             cur_y = cur_y + UI.btn_h + UI.gap
         end
 
-        -- Row: [PW: Password] [CarMax: 5]
-        local pw_w = math.floor(w * 0.65)
+        -- Row: [PW: Password] [Max Carry: 5]
+        local pw_w = math.floor(w * 0.58)
         local lim_w = w - pw_w - UI.gap
         r['password_btn'] = {x = bx, y = cur_y, w = pw_w, h = UI.btn_h}
         r['limit_btn'] = {x = bx + pw_w + UI.gap, y = cur_y, w = lim_w, h = UI.btn_h}
@@ -788,7 +788,7 @@ local function apply_layout()
         -- Limit button
         local lim = ref_settings and ref_settings.max_carries or 5
         show_btn('limit_btn', rects['limit_btn'], UI.btn_bg,
-            'CarMax: ' .. lim, UI.text_color)
+            'Max Carry: ' .. lim, UI.text_color)
 
         -- Healer Limit button
         local hlim = ref_settings and ref_settings.max_healers or 2
