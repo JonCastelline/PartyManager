@@ -584,7 +584,7 @@ local function compute_rects()
         r['limit_btn'] = {x = bx + pw_w + UI.gap, y = cur_y, w = lim_w, h = UI.btn_h}
         cur_y = cur_y + UI.btn_h + UI.gap
 
-        -- Row: [HealerMax: 2] [DPSMax: 3]
+        -- Row: [Max Healer: 2] [Max DPS: 3]
         local hw = math.floor((w - UI.gap) / 2)
         r['healer_limit'] = {x = bx, y = cur_y, w = hw, h = UI.btn_h}
         r['dps_limit'] = {x = bx + hw + UI.gap, y = cur_y, w = hw, h = UI.btn_h}
@@ -793,12 +793,12 @@ local function apply_layout()
         -- Healer Limit button
         local hlim = ref_settings and ref_settings.max_healers or 2
         show_btn('healer_limit', rects['healer_limit'], UI.btn_bg,
-            'HealerMax: ' .. hlim, hlim > 0 and UI.on_color or UI.text_color)
+            'Max Healer: ' .. hlim, hlim > 0 and UI.on_color or UI.text_color)
 
         -- DPS Limit button
         local dlim = ref_settings and ref_settings.max_dps or 3
         show_btn('dps_limit', rects['dps_limit'], UI.btn_bg,
-            'DPSMax: ' .. dlim, dlim > 0 and UI.on_color or UI.text_color)
+            'Max DPS: ' .. dlim, dlim > 0 and UI.on_color or UI.text_color)
 
 
 
