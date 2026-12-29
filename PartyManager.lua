@@ -1498,6 +1498,13 @@ windower.register_event('incoming chunk', function(id, data)
                 local old_job = party_data[name].main_job
                 local new_job = p['Main job']
                 local job_changed = (old_job ~= nil and new_job ~= nil and old_job ~= new_job)
+
+                local old_zone = party_data[name].zone
+                local new_zone = p['Zone']
+                local zone_changed = (old_zone ~= nil and new_zone ~= nil and new_zone ~= 0 and old_zone ~= new_zone)
+                if new_zone and new_zone ~= 0 then
+                    party_data[name].zone = new_zone
+                end
                 
                 local new_ml = p['Master Level'] or 0
                 local cached_ml = party_data[name].master_level or 0
@@ -1507,6 +1514,11 @@ windower.register_event('incoming chunk', function(id, data)
                 if job_changed then
                     party_data[name].job_points = nil
                     party_data[name].is_master = nil
+                elseif zone_changed then
+                    local player = windower.ffxi.get_player()
+                    if not player or name ~= normalize(player.name) then
+                        party_data[name].job_points = nil
+                    end
                 end
                 if party_data[name].master_level and party_data[name].master_level > 0 then
                     party_data[name].is_master = true
