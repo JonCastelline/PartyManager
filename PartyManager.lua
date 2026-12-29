@@ -1645,21 +1645,23 @@ windower.register_event('incoming text', function(original, modified, mode, modi
     if blocked or not modified then return end
     local clean_lower = modified:strip_colors():lower()
 
-    local gainer, _, count, total = clean_lower:match("([%w%-]+) (%w+) ([%w%d]+) job points?%!? %(total: (%d+)%)")
+    local gainer, verb, count, total = clean_lower:match("([%w%-]+) (%w+) (%w+) job points?%!? %(total: (%d+)%)")
     if not gainer then
-        gainer, _, count = clean_lower:match("([%w%-]+) (%w+) ([%w%d]+) job points?")
+        gainer, verb, count = clean_lower:match("([%w%-]+) (%w+) (%w+) job points?")
     end
     if not gainer then return end
-
-    local player = windower.ffxi.get_player()
-    local gainer_key = gainer:lower()
-    if gainer_key == 'you' and player then
-        gainer_key = player.name:lower()
-        gainer = player.name
+    if verb ~= 'earn' and verb ~= 'earns' and verb ~= 'obtain' and verb ~= 'obtains' and verb ~= 'gain' and verb ~= 'gains' then
+        return
     end
 
+    local player = windower.ffxi.get_player()
+    if gainer == 'you' then return end
+
     local gainer_norm = normalize(gainer)
-    if not gainer_norm or is_trust(gainer_norm) or not is_party_member(gainer_norm) then
+    if not gainer_norm or (player and gainer_norm == normalize(player.name)) then
+        return
+    end
+    if is_trust(gainer_norm) or not is_party_member(gainer_norm) then
         return
     end
 
@@ -1668,15 +1670,14 @@ windower.register_event('incoming text', function(original, modified, mode, modi
     local new_jp = nil
     if total then
         new_jp = tonumber(total)
+    elseif entry.job_points ~= nil then
+        new_jp = entry.job_points + (tonumber(count) or 1)
     else
-        local delta = tonumber(count) or 1
-        new_jp = (entry.job_points or 0) + delta
+        return
     end
 
-    local changed = (entry.job_points ~= new_jp)
-    entry.job_points = new_jp
-
-    if changed then
+    if entry.job_points ~= new_jp then
+        entry.job_points = new_jp
         pm_ui.update()
     end
 end)
