@@ -40,7 +40,7 @@ end
 local UI = {
     x = 20, y = 100,
     padding = 8, gap = 4, btn_h = 20,
-    width = 320,
+    width = 340,
     header_h = 20,
     font = 'Consolas', font_size = 10,
     picker_width = 360,
@@ -577,14 +577,14 @@ local function compute_rects()
             cur_y = cur_y + UI.btn_h + UI.gap
         end
 
-        -- Row: [PW: Password] [CarMax: 5]
-        local pw_w = math.floor(w * 0.65)
+        -- Row: [PW: Password] [Max Carry: 5]
+        local pw_w = math.floor(w * 0.58)
         local lim_w = w - pw_w - UI.gap
         r['password_btn'] = {x = bx, y = cur_y, w = pw_w, h = UI.btn_h}
         r['limit_btn'] = {x = bx + pw_w + UI.gap, y = cur_y, w = lim_w, h = UI.btn_h}
         cur_y = cur_y + UI.btn_h + UI.gap
 
-        -- Row: [HealerMax: 2] [DPSMax: 3]
+        -- Row: [Max Healer: 2] [Max DPS: 3]
         local hw = math.floor((w - UI.gap) / 2)
         r['healer_limit'] = {x = bx, y = cur_y, w = hw, h = UI.btn_h}
         r['dps_limit'] = {x = bx + hw + UI.gap, y = cur_y, w = hw, h = UI.btn_h}
@@ -724,24 +724,30 @@ local function apply_layout()
                 local prefix = (i == 0) and 'P0' or ('P' .. i)
                 local suffix = slot.is_trust and ' (Trust)' or ''
                 
-                -- Check for Master Level and Role in our tracked data
+                -- Check for Master Level, Job Points (non-master), and Role in our tracked data
                 local ml_str = ""
+                local jp_str = ""
                 local role_str = ""
                 if ref_party_data and ref_party_data[slot.name] then
-                    if ref_party_data[slot.name].master_level then
-                        ml_str = " [ML" .. tostring(ref_party_data[slot.name].master_level) .. "]"
+                    local pdata = ref_party_data[slot.name]
+                    if pdata.master_level then
+                        ml_str = " [ML" .. tostring(pdata.master_level) .. "]"
                     end
-                    if ref_party_data[slot.name].is_carry then
+                    local is_master = pdata.is_master or (pdata.master_level and pdata.master_level > 0)
+                    if not slot.is_trust and not is_master and pdata.job_points ~= nil then
+                        jp_str = " [JP:" .. tostring(pdata.job_points) .. "]"
+                    end
+                    if pdata.is_carry then
                         role_str = " (Carry)"
-                    elseif ref_party_data[slot.name].requested_role then
-                        role_str = " (" .. ref_party_data[slot.name].requested_role .. ")"
+                    elseif pdata.requested_role then
+                        role_str = " (" .. pdata.requested_role .. ")"
                     end
-                    if ref_party_data[slot.name].disconnected then
+                    if pdata.disconnected then
                         role_str = role_str .. " (DC)"
                     end
                 end
                 
-                local label = ('%s: %s%s%s%s'):format(prefix, slot.name, suffix, ml_str, role_str)
+                local label = ('%s: %s%s%s%s%s'):format(prefix, slot.name, suffix, ml_str, jp_str, role_str)
                 local color = slot.is_trust and UI.trust_color or UI.party_color
                 local hovered = not slot.is_trust and hovering[skey] or false
                 show_info_h(skey, rc.y, rc.h, label, color, hovered)
@@ -782,17 +788,17 @@ local function apply_layout()
         -- Limit button
         local lim = ref_settings and ref_settings.max_carries or 5
         show_btn('limit_btn', rects['limit_btn'], UI.btn_bg,
-            'CarMax: ' .. lim, UI.text_color)
+            'Max Carry: ' .. lim, UI.text_color)
 
         -- Healer Limit button
         local hlim = ref_settings and ref_settings.max_healers or 2
         show_btn('healer_limit', rects['healer_limit'], UI.btn_bg,
-            'HealerMax: ' .. hlim, hlim > 0 and UI.on_color or UI.text_color)
+            'Max Healer: ' .. hlim, hlim > 0 and UI.on_color or UI.text_color)
 
         -- DPS Limit button
         local dlim = ref_settings and ref_settings.max_dps or 3
         show_btn('dps_limit', rects['dps_limit'], UI.btn_bg,
-            'DPSMax: ' .. dlim, dlim > 0 and UI.on_color or UI.text_color)
+            'Max DPS: ' .. dlim, dlim > 0 and UI.on_color or UI.text_color)
 
 
 

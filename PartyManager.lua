@@ -131,6 +131,7 @@ local active_sync_target = nil
 -- Party member data tracking
 local party_data = {}
 local pending_departures = {}
+local last_self_memory_jp = nil
 
 ----------------------------------------------------------------------
 -- HELPERS
@@ -220,6 +221,61 @@ local function dump_packet_fields(p)
     return table.concat(fields, ', ')
 end
 
+local function update_self_job_points(player)
+    if not player or not player.name then return false end
+    local my_name = normalize(player.name)
+    if not my_name then return false end
+
+    party_data[my_name] = party_data[my_name] or {}
+    local entry = party_data[my_name]
+    local changed = false
+
+    local new_job = player.main_job_id
+    local job_changed = false
+    if new_job and entry.main_job ~= new_job then
+        if entry.main_job ~= nil then
+            entry.master_level = player.master_level or 0
+            entry.job_points = nil
+            entry.is_master = nil
+            last_self_memory_jp = nil
+            job_changed = true
+        end
+        entry.main_job = new_job
+        changed = true
+    end
+
+    local my_ml = player.master_level or 0
+    if entry.master_level == nil or my_ml > entry.master_level then
+        entry.master_level = my_ml
+        changed = true
+    end
+
+    local jp_val = entry.job_points
+    local is_master = (entry.master_level or 0) > 0
+
+    if player.job_points and player.main_job then
+        local job_data = player.job_points[player.main_job:lower()]
+        if job_data then
+            local mem_jp = job_data.jp
+            if job_changed or entry.job_points == nil or mem_jp ~= last_self_memory_jp then
+                jp_val = mem_jp
+            end
+            last_self_memory_jp = mem_jp
+            if (job_data.jp_spent or 0) >= 2100 then
+                is_master = true
+            end
+        end
+    end
+
+    if entry.job_points ~= jp_val or entry.is_master ~= is_master then
+        entry.job_points = jp_val
+        entry.is_master = is_master
+        changed = true
+    end
+
+    return changed
+end
+
 local function populate_initial_party_data()
     local player = windower.ffxi.get_player()
     if player then
@@ -240,6 +296,11 @@ local function populate_initial_party_data()
         if job_changed or party_data[my_name].master_level == nil or my_ml > cached_my_ml then
             party_data[my_name].master_level = my_ml
         end
+        if job_changed then
+            party_data[my_name].job_points = nil
+            party_data[my_name].is_master = nil
+        end
+        update_self_job_points(player)
     end
 
     local party = windower.ffxi.get_party()
@@ -257,6 +318,8 @@ local function populate_initial_party_data()
                 if old_job ~= m.job then
                     if old_job ~= nil then
                         party_data[name].master_level = nil
+                        party_data[name].job_points = nil
+                        party_data[name].is_master = nil
                     end
                     party_data[name].main_job = m.job
                 end
@@ -1443,11 +1506,30 @@ windower.register_event('incoming chunk', function(id, data)
                 local old_job = party_data[name].main_job
                 local new_job = p['Main job']
                 local job_changed = (old_job ~= nil and new_job ~= nil and old_job ~= new_job)
+
+                local old_zone = party_data[name].zone
+                local new_zone = p['Zone']
+                local zone_changed = (old_zone ~= nil and new_zone ~= nil and new_zone ~= 0 and old_zone ~= new_zone)
+                if new_zone and new_zone ~= 0 then
+                    party_data[name].zone = new_zone
+                end
                 
                 local new_ml = p['Master Level'] or 0
                 local cached_ml = party_data[name].master_level or 0
                 if job_changed or party_data[name].master_level == nil or new_ml > cached_ml then
                     party_data[name].master_level = new_ml
+                end
+                if job_changed then
+                    party_data[name].job_points = nil
+                    party_data[name].is_master = nil
+                elseif zone_changed then
+                    local player = windower.ffxi.get_player()
+                    if not player or name ~= normalize(player.name) then
+                        party_data[name].job_points = nil
+                    end
+                end
+                if party_data[name].master_level and party_data[name].master_level > 0 then
+                    party_data[name].is_master = true
                 end
                 party_data[name].main_level = p['Main job level']
                 party_data[name].main_job = new_job
@@ -1482,6 +1564,13 @@ windower.register_event('incoming chunk', function(id, data)
                                 local cached_ml = party_data[name].master_level or 0
                                 if job_changed or party_data[name].master_level == nil or new_ml > cached_ml then
                                     party_data[name].master_level = new_ml
+                                end
+                                if job_changed then
+                                    party_data[name].job_points = nil
+                                    party_data[name].is_master = nil
+                                end
+                                if party_data[name].master_level and party_data[name].master_level > 0 then
+                                    party_data[name].is_master = true
                                 end
                                 party_data[name].main_level = p['Main job level'] or p['Main Job Level'] or party_data[name].main_level
                                 party_data[name].main_job = new_job or party_data[name].main_job
@@ -1572,6 +1661,47 @@ windower.register_event('incoming chunk', function(id, data)
     end
 end)
 
+windower.register_event('incoming text', function(original, modified, mode, modified_mode, blocked)
+    if blocked or not modified then return end
+    local clean_lower = modified:strip_colors():lower()
+
+    local gainer, verb, count, total = clean_lower:match("([%w%-]+) (%w+) (%w+) job points?%!? %(total: (%d+)%)")
+    if not gainer then
+        gainer, verb, count = clean_lower:match("([%w%-]+) (%w+) (%w+) job points?")
+    end
+    if not gainer then return end
+    if verb ~= 'earn' and verb ~= 'earns' and verb ~= 'obtain' and verb ~= 'obtains' and verb ~= 'gain' and verb ~= 'gains' then
+        return
+    end
+
+    local player = windower.ffxi.get_player()
+    if gainer == 'you' then
+        if not player or not player.name then return end
+        gainer = player.name
+    end
+
+    local gainer_norm = normalize(gainer)
+    if not gainer_norm or is_trust(gainer_norm) or not is_party_member(gainer_norm) then
+        return
+    end
+
+    party_data[gainer_norm] = party_data[gainer_norm] or {}
+    local entry = party_data[gainer_norm]
+    local new_jp = nil
+    if total then
+        new_jp = tonumber(total)
+    elseif entry.job_points ~= nil then
+        new_jp = entry.job_points + (tonumber(count) or 1)
+    else
+        return
+    end
+
+    if entry.job_points ~= new_jp then
+        entry.job_points = new_jp
+        pm_ui.update()
+    end
+end)
+
 windower.register_event('prerender', function()
     pm_ui.tick()
     
@@ -1581,6 +1711,9 @@ windower.register_event('prerender', function()
     end
     local party = windower.ffxi.get_party()
     local player = windower.ffxi.get_player()
+    if player and update_self_job_points(player) then
+        pm_ui.update()
+    end
     
     -- Background monitoring for PC departures with 20-second debounce (suspended in towns)
     if settings.enabled and party and player then
